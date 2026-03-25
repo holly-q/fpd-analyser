@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contract Termination Analyser · First Page Digital</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{
+  --bg:#F6F5F1;--surface:#FFF;--surface2:#F0EDE7;--surface3:#E8E5DF;
+  --text:#1C1C1A;--text2:#6B6860;--text3:#9A9790;
+  --border:rgba(0,0,0,0.09);--border2:rgba(0,0,0,0.16);
+  --blue:#1D4ED8;--blue-l:#EFF6FF;--blue-m:#BFDBFE;
+  --amber:#B45309;--amber-l:#FFFBEB;--amber-m:#FDE68A;
+  --red:#B91C1C;--red-l:#FEF2F2;--red-m:#FECACA;
+  --green:#065F46;--green-l:#ECFDF5;--green-m:#A7F3D0;
+  --r:10px;--rs:6px;
+  --sh:0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);
+  font-family:'IBM Plex Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;}
+h1,h2,h3{font-family:'Lora',serif;font-weight:500;}
+
+/* LAYOUT */
+.shell{display:flex;flex-direction:column;min-height:100vh;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;height:54px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-logo{width:26px;height:26px;background:var(--text);border-radius:5px;display:flex;align-items:center;justify-content:center;}
+.brand-logo svg{width:14px;height:14px;fill:#fff;}
+.brand-name{font-size:13px;font-weight:500;letter-spacing:-0.01em;}
+.brand-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+.body-wrap{display:flex;flex:1;overflow:hidden;height:calc(100vh - 54px);}
+
+/* SIDEBAR */
+.sidebar{width:252px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.sb-head{padding:13px 14px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.sb-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);}
+.sb-list{flex:1;overflow-y:auto;padding:8px;}
+.sb-empty{padding:20px 12px;text-align:center;font-size:12px;color:var(--text3);line-height:1.65;}
+.hi{display:flex;align-items:center;gap:3px;margin-bottom:2px;}
+.hi-btn{flex:1;text-align:left;background:none;border:none;cursor:pointer;padding:9px 10px;border-radius:var(--rs);transition:background .15s;font-family:inherit;min-width:0;}
+.hi-btn:hover{background:var(--surface2);}
+.hi-btn.active{background:var(--blue-l);}
+.hi-name{font-size:12px;font-weight:500;color:var(--text);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hi-meta{font-size:11px;color:var(--text3);margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:4px;}
+.hbadge{font-size:10px;font-weight:500;padding:1px 6px;border-radius:20px;white-space:nowrap;}
+.hb-yes{background:var(--red-l);color:var(--red);}
+.hb-warn{background:var(--amber-l);color:var(--amber);}
+.hb-no{background:var(--green-l);color:var(--green);}
+.hi-del{opacity:0;font-size:11px;color:var(--text3);background:none;border:none;cursor:pointer;padding:5px;border-radius:3px;font-family:inherit;}
+.hi:hover .hi-del{opacity:1;}
+.hi-del:hover{color:var(--red);background:var(--red-l);}
+.sb-footer{padding:10px 12px;border-top:1px solid var(--border);background:var(--surface2);}
+.api-chip{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text3);}
+.api-chip-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0;margin-right:5px;}
+.api-chip-btn{background:none;border:none;cursor:pointer;font-size:11px;color:var(--blue);font-family:inherit;padding:0;}
+.api-chip-btn:hover{text-decoration:underline;}
+
+/* API KEY MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:500;display:flex;align-items:center;justify-content:center;}
+.modal-overlay.hidden{display:none;}
+.modal{background:var(--surface);border-radius:var(--r);padding:1.75rem 2rem;max-width:420px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.15);}
+.modal h2{font-size:20px;margin-bottom:6px;letter-spacing:-0.02em;}
+.modal p{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:1.25rem;}
+.modal-field{margin-bottom:1rem;}
+.modal-field label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);margin-bottom:5px;}
+.modal-input{width:100%;height:40px;border:1px solid var(--border2);border-radius:var(--rs);padding:0 12px;font-size:13px;font-family:'IBM Plex Mono',monospace;background:var(--surface);color:var(--text);outline:none;transition:border-color .15s;}
+.modal-input:focus{border-color:var(--blue);}
+.modal-hint{font-size:11px;color:var(--text3);margin-top:5px;line-height:1.5;}
+.modal-actions{display:flex;gap:8px;margin-top:1.25rem;}
+.modal-note{background:var(--blue-l);border:1px solid var(--blue-m);border-radius:var(--rs);padding:9px 12px;font-size:12px;color:#1E40AF;line-height:1.55;margin-top:1rem;}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:1.75rem 2rem;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:0 14px;height:34px;border-radius:var(--rs);font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all .15s;font-family:inherit;white-space:nowrap;}
+.btn-primary{background:var(--text);color:#fff;}
+.btn-primary:hover{background:#2d2d2a;}
+.btn-primary:disabled{background:var(--text3);cursor:not-allowed;}
+.btn-outline{background:transparent;color:var(--text);border:1px solid var(--border2);}
+.btn-outline:hover{background:var(--surface2);}
+.btn-green{background:var(--green);color:#fff;}
+.btn-green:hover{background:#054a37;}
+.btn-sm{height:28px;padding:0 10px;font-size:12px;}
+.screen{display:none;}
+.screen.active{display:block;}
+
+/* UPLOAD SCREEN */
+.upload-hero{text-align:center;margin-bottom:1.75rem;padding-top:.25rem;}
+.upload-hero h1{font-size:24px;margin-bottom:6px;letter-spacing:-0.02em;}
+.upload-hero p{font-size:13px;color:var(--text2);max-width:420px;margin:0 auto;line-height:1.6;}
+.demo-banner{background:var(--purple-l,#EDE9FE);border:1px solid #C4B5FD;border-radius:var(--r);padding:10px 16px;margin:0 auto .9rem;max-width:860px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.demo-banner p{font-size:12px;color:#5B21B6;line-height:1.5;}
+.demo-banner strong{font-weight:600;}
+
+/* CAMPAIGN META */
+.meta-bar{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r);padding:.9rem 1.1rem;max-width:860px;margin:0 auto .9rem;}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.meta-field{display:flex;flex-direction:column;gap:4px;}
+.meta-field.full{grid-column:1/-1;}
+.meta-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text2);}
+.meta-input{height:34px;border:1px solid var(--border2);border-radius:var(--rs);padding:0 10px;font-size:13px;background:var(--surface);color:var(--text);outline:none;font-family:inherit;transition:border-color .15s;}
+.meta-input:focus{border-color:var(--blue);}
+.meta-input.mono{font-family:'IBM Plex Mono',monospace;}
+
+/* EXIT WINDOW CALC */
+.calc-section{background:var(--blue-l);border:1px solid var(--blue-m);border-radius:var(--rs);padding:10px 12px;margin-top:10px;}
+.calc-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--blue);margin-bottom:8px;}
+.calc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+.cr{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-radius:4px;background:rgba(255,255,255,0.6);}
+.cr.ew{background:rgba(191,219,254,0.5);}
+.cr.ex{background:var(--amber-l);}
+.cr-l{font-size:10px;color:var(--text2);}
+.cr-v{font-size:10px;font-weight:500;font-family:'IBM Plex Mono',monospace;color:var(--text);}
+.cr.ew .cr-l{color:#1E40AF;}.cr.ew .cr-v{color:var(--blue);}
+.cr.ex .cr-l{color:var(--amber);}.cr.ex .cr-v{color:var(--amber);}
+
+/* UPLOAD ZONES */
+.upload-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;max-width:860px;margin:0 auto .9rem;}
+.uz{background:var(--surface);border:1.5px dashed var(--border2);border-radius:var(--r);padding:1.6rem 1.1rem;text-align:center;cursor:pointer;transition:all .2s;position:relative;}
+.uz:hover{border-color:var(--blue);background:var(--blue-l);}
+.uz.drag{border-color:var(--blue);background:var(--blue-l);}
+.uz.done{border-color:var(--green);background:var(--green-l);border-style:solid;}
+.uz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.uz-icon{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;}
+.uz-icon.def{background:var(--surface2);}
+.uz-icon.ok{background:var(--green-l);}
+.uz h3{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px;font-family:'IBM Plex Sans',sans-serif;}
+.uz p{font-size:11px;color:var(--text2);}
+.uz .fname{font-size:11px;color:var(--green);font-weight:500;margin-top:5px;word-break:break-all;}
+.upload-foot{text-align:center;max-width:860px;margin:0 auto;}
+.upload-note{font-size:11px;color:var(--text3);margin-top:8px;}
+
+/* LOADING */
+.loading-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:55vh;gap:20px;}
+.spinner{width:34px;height:34px;border:2.5px solid var(--border2);border-top-color:var(--text);border-radius:50%;animation:spin .8s linear infinite;}
+.mini-spinner{width:12px;height:12px;border:1.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-title{font-size:15px;font-family:'Lora',serif;}
+.ls{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:8px;transition:color .3s;}
+.ls.on{color:var(--text);}
+.ls.done{color:var(--green);}
+.ls-dot{width:6px;height:6px;border-radius:50%;background:var(--border2);flex-shrink:0;transition:background .3s;}
+.ls.on .ls-dot{background:var(--text);}
+.ls.done .ls-dot{background:var(--green);}
+
+/* ERROR */
+.err-wrap{max-width:460px;margin:3rem auto;background:var(--red-l);border:1px solid var(--red-m);border-radius:var(--r);padding:1.75rem;text-align:center;}
+.err-wrap h2{font-size:17px;color:var(--red);margin-bottom:8px;}
+.err-wrap p{font-size:13px;color:var(--red);margin-bottom:16px;line-height:1.6;}
+
+/* RESULTS */
+.rh{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.1rem;gap:1rem;}
+.rh-l h2{font-size:19px;letter-spacing:-0.02em;}
+.rh-l p{font-size:12px;color:var(--text2);margin-top:4px;}
+.rh-r{display:flex;gap:7px;flex-shrink:0;}
+.vb{border-radius:var(--r);padding:.85rem 1.05rem;margin-bottom:1rem;display:flex;gap:11px;align-items:flex-start;border:1.5px solid;}
+.vb.warn{background:var(--amber-l);border-color:var(--amber-m);}
+.vb.yes{background:var(--red-l);border-color:var(--red-m);}
+.vb.no{background:var(--green-l);border-color:var(--green-m);}
+.vi{width:25px;height:25px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+.vb.warn .vi{background:var(--amber);}
+.vb.yes .vi{background:var(--red);}
+.vb.no .vi{background:var(--green);}
+.vi svg{width:12px;height:12px;fill:white;}
+.vb h3{font-size:13px;font-weight:500;margin-bottom:3px;font-family:'IBM Plex Sans',sans-serif;}
+.vb.warn h3{color:var(--amber);}.vb.yes h3{color:var(--red);}.vb.no h3{color:var(--green);}
+.vb p{font-size:12px;line-height:1.55;}
+.vb.warn p{color:#92400E;}.vb.yes p{color:var(--red);}.vb.no p{color:var(--green);}
+.mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:.9rem;}
+.mc{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:.85rem 1rem;box-shadow:var(--sh);}
+.mc-l{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);margin-bottom:5px;}
+.mc-v{font-size:19px;font-weight:300;color:var(--text);line-height:1;letter-spacing:-0.02em;font-family:'Lora',serif;}
+.mc-v.warn{color:var(--amber);}
+.mc-s{font-size:11px;color:var(--text2);margin-top:3px;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:.9rem;}
+.card{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:.9rem 1rem;box-shadow:var(--sh);}
+.ct{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:10px;}
+.cl-item{background:var(--surface2);border-left:3px solid #93C5FD;border-radius:0 4px 4px 0;padding:6px 9px;font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:5px;}
+.cl-item strong{color:var(--text);font-weight:500;}
+.dr{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:.5px solid var(--border);font-size:12px;}
+.dr:last-child{border-bottom:none;}
+.dr-l{color:var(--text2);}
+.dr-v{font-weight:500;color:var(--text);}
+.dr-v.blue{color:var(--blue);}.dr-v.red{color:var(--red);}.dr-v.green{color:var(--green);}
+.sg{margin-bottom:.9rem;}
+.tl{position:relative;padding-left:20px;}
+.tl::before{content:'';position:absolute;left:6px;top:10px;bottom:10px;width:1px;background:var(--border2);}
+.tl-item{position:relative;margin-bottom:10px;}
+.tl-dot{position:absolute;left:-16px;top:4px;width:9px;height:9px;border-radius:50%;border:1.5px solid;background:var(--surface);}
+.tl-dot.blue{border-color:var(--blue);background:var(--blue-l);}
+.tl-dot.amber{border-color:var(--amber);background:var(--amber-l);}
+.tl-dot.red{border-color:var(--red);background:var(--red-l);}
+.tl-dot.green{border-color:var(--green);background:var(--green-l);}
+.tl-dot.gray{border-color:var(--text3);background:var(--surface2);}
+.tl-date{font-size:10px;color:var(--text3);font-weight:500;margin-bottom:1px;font-family:'IBM Plex Mono',monospace;}
+.tl-text{font-size:12px;color:var(--text);line-height:1.45;}
+.tl-tag{display:inline-block;font-size:10px;font-weight:500;padding:1px 6px;border-radius:20px;margin-left:4px;}
+.tag-fpd{background:var(--blue-l);color:var(--blue);}
+.tag-client{background:var(--green-l);color:var(--green);}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:.9rem;}
+.fitem{display:flex;gap:7px;margin-bottom:6px;}
+.fbadge{flex-shrink:0;font-size:10px;font-weight:600;padding:1px 7px;border-radius:20px;margin-top:1px;}
+.bf{background:var(--red-l);color:var(--red);}
+.ba{background:var(--green-l);color:var(--green);}
+.ft{font-size:12px;color:var(--text);line-height:1.4;}
+.st{width:100%;border-collapse:collapse;font-size:12px;}
+.st th{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);padding:7px 9px;text-align:left;border-bottom:1px solid var(--border2);}
+.st td{padding:7px 9px;border-bottom:.5px solid var(--border);}
+.st tr:last-child td{border-bottom:none;}
+.pill{display:inline-block;font-size:10px;font-weight:500;padding:1px 9px;border-radius:20px;white-space:nowrap;}
+.p-yes{background:var(--red-l);color:var(--red);}
+.p-dis{background:var(--amber-l);color:var(--amber);}
+.p-no{background:var(--green-l);color:var(--green);}
+.rb{background:var(--blue-l);border:1px solid var(--blue-m);border-radius:var(--r);padding:.85rem 1.05rem;margin-bottom:1rem;}
+.rb h3{font-size:10px;font-weight:700;color:var(--blue);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em;font-family:'IBM Plex Sans',sans-serif;}
+.rl{list-style:none;}
+.rl li{font-size:12px;color:#1E40AF;line-height:1.55;padding:3px 0 3px 16px;position:relative;border-bottom:.5px solid rgba(59,130,246,.15);}
+.rl li:last-child{border-bottom:none;}
+.rl li::before{content:'→';position:absolute;left:0;color:#3B82F6;font-weight:500;}
+.fn{font-size:10px;color:var(--text3);text-align:right;margin-top:.9rem;font-family:'IBM Plex Mono',monospace;}
+
+/* INVOICE */
+.inv-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:.75rem;}
+.imc{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:.75rem 1rem;box-shadow:var(--sh);}
+.imc-l{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);margin-bottom:4px;}
+.imc-v{font-size:17px;font-weight:300;color:var(--text);line-height:1;letter-spacing:-0.02em;font-family:'Lora',serif;}
+.imc-v.red{color:var(--red);}.imc-v.green{color:var(--green);}.imc-v.amber{color:var(--amber);}
+.imc-s{font-size:11px;color:var(--text2);margin-top:3px;}
+.inv-tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.inv-tbl th{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text2);padding:6px 9px;text-align:left;border-bottom:1px solid var(--border2);}
+.inv-tbl td{padding:6px 9px;border-bottom:.5px solid var(--border);vertical-align:middle;}
+.inv-tbl tr:last-child td{border-bottom:none;}
+.is{display:inline-flex;font-size:10px;font-weight:600;padding:1px 8px;border-radius:20px;}
+.is-paid{background:var(--green-l);color:var(--green);}
+.is-late{background:var(--amber-l);color:var(--amber);}
+.is-out{background:var(--red-l);color:var(--red);}
+.inv-note{font-size:11px;color:var(--text2);background:var(--amber-l);border:1px solid var(--amber-m);border-radius:var(--rs);padding:7px 10px;margin-top:8px;line-height:1.55;}
+
+.toast{position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;font-size:12px;padding:9px 14px;border-radius:var(--rs);opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;}
+.toast.show{opacity:1;}
+.toast.ok{background:var(--green);}
+.toast.err{background:var(--red);}
+
+@media print{
+  .sidebar,.topbar,.rh-r,.modal-overlay,.toast{display:none!important;}
+  .body-wrap{display:block;height:auto;}
+  .content{padding:0;max-width:100%;overflow:visible;}
+  .card,.mc,.imc{box-shadow:none;border:.5px solid #ccc;break-inside:avoid;}
+  .two-col,.fg{grid-template-columns:1fr 1fr;}
+  .mg{grid-template-columns:repeat(3,1fr);}
+  .inv-sum{grid-template-columns:repeat(4,1fr);}
+  .vb,.rb{break-inside:avoid;}
+  @page{margin:1.5cm;size:A4;}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay hidden" id="api-modal">
+  <div class="modal">
+    <h2>Enter API Key</h2>
+    <p>Your Anthropic API key is needed to run analyses. It stays in your browser only.</p>
+    <div class="modal-field">
+      <label>Anthropic API Key</label>
+      <input class="modal-input" type="password" id="modal-key" placeholder="sk-ant-api03-…" autocomplete="off" spellcheck="false">
+      <div class="modal-hint">Stored only in this browser · Never sent anywhere except Anthropic</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveKey()">Save</button>
+      <button class="btn btn-outline" id="modal-cancel" onclick="closeModal()" style="display:none">Cancel</button>
+    </div>
+    <div class="modal-note">Get your key at <strong>console.anthropic.com</strong> → API Keys</div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo"><svg viewBox="0 0 20 20"><path d="M3 4h14v2H3V4zm0 5h14v2H3V9zm0 5h8v2H3v-2z"/></svg></div>
+    <div><div class="brand-name">Contract Termination Analyser</div><div class="brand-sub">First Page Digital</div></div>
+  </div>
+</header>
+
+<div class="body-wrap">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-head">
+      <span class="sb-title">Past Analyses</span>
+      <button class="btn btn-sm btn-green" onclick="showNew()">+ New</button>
+    </div>
+    <div class="sb-list" id="sb-list">
+      <div class="hi">
+        <button class="hi-btn active" id="demo-btn" onclick="loadDemo()">
+          <span class="hi-name">Hess Preschool Katong</span>
+          <span class="hi-meta"><span>Demo · 16 Mar 2026</span><span class="hbadge hb-warn">Disputed</span></span>
+        </button>
+      </div>
+      <div id="saved-items"></div>
+    </div>
+    <div class="sb-footer">
+      <div class="api-chip">
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span class="api-chip-dot" id="key-dot"></span>
+          <span id="key-label" style="font-size:11px;color:var(--text3);">No API key</span>
+        </div>
+        <button class="api-chip-btn" onclick="openModal(true)">Change key</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="content">
+
+    <!-- UPLOAD SCREEN -->
+    <div class="screen active" id="screen-upload">
+      <div class="upload-hero">
+        <h1>Termination Fee Review</h1>
+        <p>Upload the Service Agreement and client exit email to generate an instant decision dashboard.</p>
+      </div>
+
+      <div class="demo-banner">
+        <p><strong>Demo available:</strong> View the Hess Preschool example without uploading any files.</p>
+        <button class="btn btn-sm" style="background:#5B21B6;color:#fff;border:none;flex-shrink:0;" onclick="loadDemo()">View Demo</button>
+      </div>
+
+      <!-- Campaign meta -->
+      <div class="meta-bar">
+        <div class="meta-grid">
+          <div class="meta-field full">
+            <label class="meta-label">Campaign name</label>
+            <input type="text" class="meta-input" id="inp-name" placeholder="e.g. SEO Keywords Campaign + CRO Audit (E6, E9)">
+          </div>
+          <div class="meta-field">
+            <label class="meta-label">Campaign start date <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">— use intro call date</span></label>
+            <input type="date" class="meta-input mono" id="inp-date" oninput="onDate(this.value)">
+          </div>
+          <div class="meta-field" id="calc-ph" style="display:flex;align-items:flex-end;">
+            <p style="font-size:12px;color:var(--text3);padding-bottom:6px;">Enter start date to see exit windows →</p>
+          </div>
+        </div>
+        <div class="calc-section" id="calc-sec" style="display:none">
+          <div class="calc-title">Exit window calculator</div>
+          <div class="calc-grid" id="calc-grid"></div>
+          <div style="font-size:10px;color:var(--text3);text-align:right;margin-top:5px;">12-month SA · 14-day windows · 30-day notice</div>
+        </div>
+      </div>
+
+      <!-- Upload zones -->
+      <div class="upload-grid">
+        <div class="uz" id="zone-sa" ondragover="dO(event,'zone-sa')" ondragleave="dL('zone-sa')" ondrop="dP(event,'sa')">
+          <input type="file" accept=".pdf" id="inp-sa" onchange="fS(event,'sa')">
+          <div class="uz-icon def" id="icon-sa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#9A9790" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          </div>
+          <h3>Service Agreement</h3><p>PDF · required</p>
+          <div class="fname" id="name-sa" style="display:none"></div>
+        </div>
+        <div class="uz" id="zone-email" ondragover="dO(event,'zone-email')" ondragleave="dL('zone-email')" ondrop="dP(event,'email')">
+          <input type="file" accept=".pdf" id="inp-email" onchange="fS(event,'email')">
+          <div class="uz-icon def" id="icon-email">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#9A9790" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </div>
+          <h3>Client Exit Email</h3><p>PDF · required</p>
+          <div class="fname" id="name-email" style="display:none"></div>
+        </div>
+        <div class="uz" id="zone-stmt" ondragover="dO(event,'zone-stmt')" ondragleave="dL('zone-stmt')" ondrop="dP(event,'stmt')">
+          <input type="file" accept=".pdf" id="inp-stmt" onchange="fS(event,'stmt')">
+          <div class="uz-icon def" id="icon-stmt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#9A9790" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </div>
+          <h3>Account Statement</h3><p>Xero PDF · optional</p>
+          <div class="fname" id="name-stmt" style="display:none"></div>
+        </div>
+      </div>
+
+      <div class="upload-foot">
+        <button class="btn btn-primary" id="btn-analyse" onclick="startAnalysis()" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Analyse Documents
+        </button>
+        <div class="upload-note">Text extracted in your browser · sent to Anthropic API for analysis · results saved locally</div>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div class="screen" id="screen-loading">
+      <div class="loading-wrap">
+        <div class="spinner"></div>
+        <div class="loading-title">Analysing documents…</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="ls" id="st1"><div class="ls-dot"></div>Extracting text from PDFs</div>
+          <div class="ls" id="st2"><div class="ls-dot"></div>Reading contract clauses</div>
+          <div class="ls" id="st3"><div class="ls-dot"></div>Mapping the email timeline</div>
+          <div class="ls" id="st4"><div class="ls-dot"></div>Saving to history</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ERROR -->
+    <div class="screen" id="screen-error">
+      <div class="err-wrap">
+        <h2>Analysis failed</h2>
+        <p id="err-msg">Something went wrong. Please try again.</p>
+        <div style="display:flex;gap:8px;justify-content:center;">
+          <button class="btn btn-outline" onclick="showNew()">Try again</button>
+          <button class="btn btn-outline" onclick="openModal(true)">Check API key</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="screen" id="screen-results">
+      <div id="pdf-content">
+        <div class="rh">
+          <div class="rh-l"><h2 id="r-title">Analysis</h2><p id="r-sub"></p></div>
+          <div class="rh-r">
+            <button class="btn btn-outline btn-sm" onclick="showNew()">← New analysis</button>
+            <button class="btn btn-primary btn-sm" id="btn-pdf" onclick="exportPDF()">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Save as PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="vb warn" id="r-verdict">
+          <div class="vi"><svg viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16A8 8 0 0010 2zm0 4a1 1 0 011 1v4a1 1 0 11-2 0V7a1 1 0 011-1zm0 8a1.25 1.25 0 110-2.5A1.25 1.25 0 0110 14z"/></svg></div>
+          <div><h3 id="r-vt"></h3><p id="r-vd"></p></div>
+        </div>
+
+        <div class="mg">
+          <div class="mc"><div class="mc-l">Monthly retainer</div><div class="mc-v" id="r-ret">—</div><div class="mc-s" id="r-ret-s"></div></div>
+          <div class="mc"><div class="mc-l">Disputed amount</div><div class="mc-v warn" id="r-dis">—</div><div class="mc-s" id="r-dis-s"></div></div>
+          <div class="mc"><div class="mc-l">Campaign position</div><div class="mc-v" id="r-camp">—</div><div class="mc-s" id="r-camp-s"></div></div>
+        </div>
+
+        <div class="card sg" id="r-inv-sec" style="display:none">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div class="ct" style="margin-bottom:0">Invoice &amp; payment history</div>
+            <span id="r-inv-cam" style="font-size:11px;color:var(--text2);font-style:italic"></span>
+          </div>
+          <div class="inv-sum" id="r-inv-sum"></div>
+          <table class="inv-tbl"><thead><tr><th>Invoice</th><th>Date raised</th><th>Description</th><th>Due date</th><th style="text-align:right">Amount</th><th>Paid date</th><th>Status</th></tr></thead><tbody id="r-inv-rows"></tbody></table>
+          <div class="inv-note" id="r-inv-note" style="display:none"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card"><div class="ct">SA clauses in play</div><div id="r-clauses"></div></div>
+          <div class="card"><div class="ct">Contract date map</div><div id="r-dates"></div></div>
+        </div>
+        <div class="card sg"><div class="ct">Email thread — what happened &amp; when</div><div class="tl" id="r-tl"></div></div>
+        <div class="fg">
+          <div class="card"><div class="ct">⟶ Factors supporting the fee</div><div id="r-ff"></div></div>
+          <div class="card"><div class="ct">⟵ Factors favouring the client</div><div id="r-fa"></div></div>
+        </div>
+        <div class="card sg"><div class="ct">Termination fee — scenario analysis</div>
+          <table class="st"><thead><tr><th>Scenario</th><th>Status</th><th>Amount</th></tr></thead><tbody id="r-sc"></tbody></table>
+        </div>
+        <div class="rb"><h3>Recommended position for management</h3><ul class="rl" id="r-rec"></ul></div>
+        <div class="fn" id="r-fn"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const AK='fpd_ak', HK='fpd_analyses';
+let F={saFile:null,emailFile:null,stmtFile:null}, currentId=null;
+
+// ── INIT ──
+window.addEventListener('DOMContentLoaded',()=>{
+  updateKeyStatus();
+  renderSidebar();
+  if(!localStorage.getItem(AK)) openModal(false);
+});
+
+// ── API KEY ──
+function updateKeyStatus(){
+  const k=localStorage.getItem(AK);
+  const dot=document.getElementById('key-dot');
+  const lbl=document.getElementById('key-label');
+  if(k){dot.style.background='var(--green)';lbl.textContent='API key saved';}
+  else{dot.style.background='var(--red)';lbl.textContent='No API key';}
+}
+function openModal(showCancel){
+  const k=localStorage.getItem(AK)||'';
+  document.getElementById('modal-key').value=k;
+  document.getElementById('modal-cancel').style.display=showCancel?'':'none';
+  document.getElementById('api-modal').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('modal-key').focus(),50);
+}
+function closeModal(){document.getElementById('api-modal').classList.add('hidden');}
+function saveKey(){
+  const v=document.getElementById('modal-key').value.trim();
+  if(!v||!v.startsWith('sk-')){toast('Please enter a valid API key (starts with sk-)','err');return;}
+  localStorage.setItem(AK,v);
+  closeModal();
+  updateKeyStatus();
+  toast('API key saved','ok');
+}
+document.getElementById('modal-key').addEventListener('keydown',e=>{if(e.key==='Enter')saveKey();});
+
+// ── HISTORY ──
+function getHistory(){try{return JSON.parse(localStorage.getItem(HK)||'[]');}catch{return[];}}
+function setHistory(arr){localStorage.setItem(HK,JSON.stringify(arr));}
+function saveToHistory(data){
+  const list=getHistory();
+  const id=Date.now().toString();
+  currentId=id;
+  list.push({id,clientName:data.clientName||'Unknown',campaignName:data.campaignName||'',date:new Date().toLocaleDateString('en-SG',{day:'2-digit',month:'short',year:'numeric'}),level:data.verdict?.level||'warn',data});
+  if(list.length>50) list.splice(0,list.length-50);
+  setHistory(list);
+  renderSidebar();
+}
+function renderSidebar(){
+  const list=[...getHistory()].reverse();
+  const el=document.getElementById('saved-items');el.innerHTML='';
+  list.forEach(item=>{
+    const wrap=document.createElement('div');wrap.className='hi';
+    const btn=document.createElement('button');btn.className='hi-btn'+(currentId===item.id?' active':'');btn.dataset.id=item.id;
+    btn.innerHTML=`<span class="hi-name">${esc(item.clientName)}</span><span class="hi-meta"><span>${esc(item.campaignName||item.date)}</span><span class="hbadge hb-${item.level||'warn'}">${lvlLabel(item.level)}</span></span>`;
+    btn.onclick=()=>{currentId=item.id;setActive(item.id);renderDash(item.data);showScreen('results');};
+    const del=document.createElement('button');del.className='hi-del';del.textContent='✕';del.title='Delete';
+    del.onclick=e=>{e.stopPropagation();if(!confirm('Delete this analysis?'))return;setHistory(getHistory().filter(x=>x.id!==item.id));if(currentId===item.id){currentId=null;showNew();}renderSidebar();};
+    wrap.appendChild(btn);wrap.appendChild(del);el.appendChild(wrap);
+  });
+}
+
+// ── DEMO ──
+const DEMO={
+  clientName:"Hess Preschool Katong",agencyName:"First Page Digital Pte. Ltd.",
+  docRef:"5XEOR-DCOS4-YFLWC-VHQEB",analysisDate:"16 Mar 2026",
+  campaignName:"SEO Keywords Campaign + CRO Audit (E6, E9)",
+  verdict:{level:"warn",
+    summary:"Contractually the fee applies, but FPD's own inconsistent communication creates strong grounds to negotiate.",
+    detail:"The SA clearly states the exit window opens on 26 March 2026 (day 1 after the 6th campaign month), requiring 30 days' notice — making 25 April 2026 the earliest valid termination date. However, FPD's account manager initially confirmed 5 April as the end date, and the client claims a verbal WhatsApp agreement was made in February for a March exit."},
+  contractSnapshot:{monthlyRetainer:"$2,000",gst:"$180",total:"$2,180",disputedAmount:"$2,180",disputedPeriod:"26 Mar – 25 Apr 2026",campaignMonth:"Month 6",campaignMonthEnds:"25 Mar 2026"},
+  invoiceSummary:{totalInvoiced:"$13,080.00",totalPaid:"$10,900.00",outstanding:"$2,180.00",outstandingRef:"INV 0226-369",outstandingDue:"5 Mar 2026",lateCount:4,
+    note:"4 of 5 paid invoices were settled after the due date (7–30 days late). Outstanding Feb 2026 invoice (INV 0226-369, $2,180) due 5 Mar 2026 must be paid regardless of the termination outcome. Total exposure if fee enforced: $4,360."},
+  invoices:[
+    {ref:"INV 0825-151",date:"7 Aug 2025",desc:"1st Month (onboarding)",due:"14 Aug 2025",amount:"$2,180.00",paidDate:"14 Aug 2025",daysLate:0,status:"paid"},
+    {ref:"INV 0925-160",date:"7 Sep 2025",desc:"Recurring Month 2",due:"1 Nov 2025",amount:"$2,180.00",paidDate:"1 Dec 2025",daysLate:30,status:"late"},
+    {ref:"INV 1125-403",date:"26 Nov 2025",desc:"Recurring Month 3",due:"3 Dec 2025",amount:"$2,180.00",paidDate:"23 Dec 2025",daysLate:20,status:"late"},
+    {ref:"INV 1225-425",date:"26 Dec 2025",desc:"Recurring Month 4",due:"2 Jan 2026",amount:"$2,180.00",paidDate:"24 Jan 2026",daysLate:22,status:"late"},
+    {ref:"INV 0126-391",date:"26 Jan 2026",desc:"Recurring Month 5",due:"2 Feb 2026",amount:"$2,180.00",paidDate:"9 Feb 2026",daysLate:7,status:"late"},
+    {ref:"INV 0226-369",date:"26 Feb 2026",desc:"Recurring Month 6",due:"5 Mar 2026",amount:"$2,180.00",paidDate:null,daysLate:null,status:"outstanding"}
+  ],
+  keyDates:[
+    {label:"SA signed",date:"5 Aug 2025",highlight:"none"},
+    {label:"Actual campaign start",date:"26 Sep 2025",highlight:"none"},
+    {label:"End of month 6",date:"25 Mar 2026",highlight:"none"},
+    {label:"Exit window opens",date:"26 Mar 2026",highlight:"blue"},
+    {label:"Exit window closes",date:"8 Apr 2026",highlight:"none"},
+    {label:"FPD's termination date",date:"25 Apr 2026",highlight:"red"},
+    {label:"Client's requested end",date:"31 Mar 2026",highlight:"green"}
+  ],
+  saClausesInPlay:[
+    {title:"12-month fixed term",text:"Agreement is for a fixed 12-month term with no right to exit outside specified windows."},
+    {title:"Exit Window 1",text:"Opens day 1 after the 6th campaign month (26 Mar 2026) and lasts 14 calendar days only."},
+    {title:"30-day written notice",text:"Client must provide minimum 30 days' written notice prior to intended termination date."},
+    {title:"Notice period billing",text:"Client responsible for paying all invoices during notice period while services continue."},
+    {title:"Non-refundable fees",text:"Retainer fees non-refundable; no pro-rata refunds unless agreed in writing."},
+    {title:"Continuation of terms",text:"Termination does not release either party from obligations accrued prior to termination."}
+  ],
+  timeline:[
+    {date:"30 Jan 2026",text:"Veronica verbally communicated intent to exit at 6-month mark. FPD management allegedly agreed via WhatsApp.",party:"client",type:"green"},
+    {date:"4 Mar 2026",text:"Formal written termination notice received — requesting termination effective 31 March 2026.",party:"client",type:"blue"},
+    {date:"5 Mar 2026",text:"Frederick (FPD) acknowledges and confirms end date as 5 April 2026.",party:"fpd",type:"amber"},
+    {date:"13 Mar 2026",text:"FPD Finance overrides — notice can only start from exit window (26 Mar). New date: 25 April 2026.",party:"fpd",type:"red"},
+    {date:"13 Mar 2026",text:"Veronica pushes back on contradictory dates. Budget already reallocated for March exit.",party:"client",type:"amber"},
+    {date:"16 Mar 2026",text:"Daniel Tan explains contractual basis. Veronica disputes and requests middle ground. Escalated to management.",party:"both",type:"red"}
+  ],
+  factorsForFee:[
+    "SA states exit window opens 26 March 2026 — formal notice submitted before the window opened.",
+    "If no notice given during exit windows, contract runs to full 12-month term; fee is the lesser obligation.",
+    "Non-refundable clause: no pro-rata refunds unless agreed in writing, which has not occurred.",
+    "Client obligated to pay all invoices during notice period while services continue.",
+    "Campaign start of 26 Sep 2025 confirmed in writing — all window calculations flow from this date."
+  ],
+  factorsAgainstFee:[
+    "FPD's account manager gave incorrect end date of 5 April on 5 March — client relied on this representation.",
+    "Three different termination dates from FPD: 31 Mar → 5 Apr → 25 Apr. Inconsistency weakens enforcement.",
+    "Client claims WhatsApp agreement with FPD management in February 2026 agreeing to March exit.",
+    "Client not informed of exit window mechanics when notice was submitted — duty to advise arguably breached.",
+    "Client already reallocated marketing budget based on March exit, creating financial hardship."
+  ],
+  scenarios:[
+    {label:"Strict contractual position (FPD's current stance)",status:"yes",amount:"$2,180"},
+    {label:"WhatsApp verbal agreement evidenced by client",status:"dispute",amount:"Fee waivable"},
+    {label:"Estoppel — client relied on FPD's incorrect 5 Apr date",status:"dispute",amount:"Grounds to dispute"},
+    {label:"Goodwill waiver by management decision",status:"no",amount:"$0"},
+    {label:"Compromise — honour Frederick's original 5 Apr date",status:"dispute",amount:"~$700 stub period"},
+    {label:"Outstanding Feb invoice (payable regardless of outcome)",status:"yes",amount:"$2,180"}
+  ],
+  recommendations:[
+    "Obtain WhatsApp records between FPD management and Veronica from Jan–Feb 2026 — this is the strongest evidence point.",
+    "Acknowledge Frederick's 5 April confirmation was an error contributing to client reliance — full enforcement is commercially difficult.",
+    "Offer to honour 5 April as middle ground — approximately $700 stub period vs full month dispute.",
+    "If full fee pursued, ensure all deliverables continue through 25 April — non-performance weakens billing position.",
+    "Verify Aug & Sep 2025 invoices were raised before actual campaign start of 26 Sep 2025 — confirm they covered delivered work.",
+    "Document future verbal agreements in writing — this case shows the risk of WhatsApp-based management agreements."
+  ]
+};
+
+function loadDemo(){
+  currentId='demo';
+  setActive('demo');
+  renderDash(DEMO);
+  showScreen('results');
+}
+
+// ── EXIT WINDOW CALC ──
+function aM(d,n){const x=new Date(d);x.setMonth(x.getMonth()+n);return x;}
+function aD(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function fmt(d){return d.toLocaleDateString('en-SG',{day:'2-digit',month:'short',year:'numeric'});}
+function calcW(s){
+  const st=new Date(s);
+  const m6e=aD(aM(st,6),-1),ew1o=aD(m6e,1),ew1c=aD(ew1o,13),ew1t=aD(ew1o,30);
+  const m9e=aD(aM(st,9),-1),ew2o=aD(m9e,1),ew2c=aD(ew2o,13),ew2t=aD(ew2o,30);
+  const end=aD(aM(st,12),-1);
+  return{st,m6e,ew1o,ew1c,ew1t,m9e,ew2o,ew2c,ew2t,end};
+}
+function onDate(val){
+  const sec=document.getElementById('calc-sec');
+  const ph=document.getElementById('calc-ph');
+  if(!val){sec.style.display='none';ph.style.display='flex';checkReady();return;}
+  ph.style.display='none';sec.style.display='';
+  const w=calcW(val);
+  document.getElementById('calc-grid').innerHTML=`
+    <div class="cr"><span class="cr-l">Month 6 ends</span><span class="cr-v">${fmt(w.m6e)}</span></div>
+    <div class="cr"><span class="cr-l">Month 9 ends</span><span class="cr-v">${fmt(w.m9e)}</span></div>
+    <div class="cr"><span class="cr-l">Contract ends</span><span class="cr-v">${fmt(w.end)}</span></div>
+    <div class="cr ew"><span class="cr-l">EW1 opens</span><span class="cr-v">${fmt(w.ew1o)}</span></div>
+    <div class="cr ew"><span class="cr-l">EW1 closes</span><span class="cr-v">${fmt(w.ew1c)}</span></div>
+    <div class="cr ew"><span class="cr-l">EW2 opens</span><span class="cr-v">${fmt(w.ew2o)}</span></div>
+    <div class="cr ew"><span class="cr-l">EW2 closes</span><span class="cr-v">${fmt(w.ew2c)}</span></div>
+    <div class="cr ex"><span class="cr-l">Earliest exit EW1</span><span class="cr-v">${fmt(w.ew1t)}</span></div>
+    <div class="cr ex"><span class="cr-l">Earliest exit EW2</span><span class="cr-v">${fmt(w.ew2t)}</span></div>`;
+  checkReady();
+}
+function buildDC(v){
+  if(!v)return'';
+  const w=calcW(v);
+  return`IMPORTANT — PRE-VERIFIED DATES (use these, not the SA's printed start date):
+- Actual campaign start (intro call): ${fmt(w.st)}
+- Month 6 ends: ${fmt(w.m6e)} | EW1: ${fmt(w.ew1o)}–${fmt(w.ew1c)} | Earliest exit: ${fmt(w.ew1t)}
+- Month 9 ends: ${fmt(w.m9e)} | EW2: ${fmt(w.ew2o)}–${fmt(w.ew2c)} | Earliest exit: ${fmt(w.ew2t)}
+- Full contract end: ${fmt(w.end)}\n`;
+}
+
+// ── FILE HANDLING ──
+function dO(e,z){e.preventDefault();document.getElementById(z).classList.add('drag');}
+function dL(z){document.getElementById(z).classList.remove('drag');}
+function dP(e,t){e.preventDefault();document.getElementById('zone-'+t).classList.remove('drag');const f=e.dataTransfer.files[0];if(f&&f.type==='application/pdf')setFile(t,f);}
+function fS(e,t){const f=e.target.files[0];if(f)setFile(t,f);}
+function setFile(t,f){
+  if(t==='sa')F.saFile=f;else if(t==='email')F.emailFile=f;else F.stmtFile=f;
+  const ic=document.getElementById('icon-'+t);ic.className='uz-icon ok';
+  ic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#065F46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polyline points="20 6 9 17 4 12"/></svg>';
+  document.getElementById('zone-'+t).classList.add('done');
+  const ne=document.getElementById('name-'+t);ne.textContent=f.name;ne.style.display='block';
+  checkReady();
+}
+function checkReady(){
+  const ok=!!(F.saFile&&F.emailFile&&document.getElementById('inp-date').value);
+  document.getElementById('btn-analyse').disabled=!ok;
+  if(F.saFile&&F.emailFile&&!document.getElementById('inp-date').value)
+    toast('Enter the campaign start date to continue');
+}
+
+// ── PDF EXTRACT ──
+async function extractText(file){
+  const ab=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:ab}).promise;let txt='';
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const ct=await pg.getTextContent();txt+=ct.items.map(x=>x.str).join(' ')+'\n';}
+  return txt;
+}
+function setStep(n){for(let i=1;i<=4;i++){const e=document.getElementById('st'+i);e.className='ls'+(i<n?' done':i===n?' on':'');}}
+
+// ── ANALYSIS ──
+async function startAnalysis(){
+  const key=localStorage.getItem(AK);
+  if(!key){openModal(false);return;}
+  showScreen('loading');setStep(1);
+  try{
+    const extras=[extractText(F.saFile),extractText(F.emailFile)];
+    if(F.stmtFile)extras.push(extractText(F.stmtFile));
+    const texts=await Promise.all(extras);
+    const[saT,emT,stT]=[texts[0],texts[1],texts[2]||''];
+    setStep(2);await wait(300);setStep(3);
+    const startVal=document.getElementById('inp-date').value;
+    const campaignName=document.getElementById('inp-name').value.trim();
+    const stmtSection=stT?`\n\n---\n\nACCOUNT STATEMENT (Xero):\n${stT}`:'';
+    const sys=`You are a senior legal and finance analyst specialising in digital marketing service agreements in Singapore. Analyse all provided documents and determine whether a termination fee applies. If an account statement is provided, extract invoice history.
+
+Return ONLY a valid JSON object — no markdown, no backticks. Structure:
+{"clientName":"string","agencyName":"string","docRef":"string","analysisDate":"DD MMM YYYY","campaignName":"string",
+"verdict":{"level":"yes|warn|no","summary":"one sentence","detail":"2-3 sentences"},
+"contractSnapshot":{"monthlyRetainer":"string","gst":"string","total":"string","disputedAmount":"string","disputedPeriod":"string","campaignMonth":"string","campaignMonthEnds":"string"},
+"invoiceSummary":{"totalInvoiced":"string","totalPaid":"string","outstanding":"string","outstandingRef":"string","outstandingDue":"string","lateCount":0,"note":"string"},
+"invoices":[{"ref":"string","date":"string","desc":"string","due":"string","amount":"string","paidDate":"string or null","daysLate":"number or null","status":"paid|late|outstanding"}],
+"keyDates":[{"label":"string","date":"string","highlight":"none|blue|red|green"}],
+"saClausesInPlay":[{"title":"string","text":"string"}],
+"timeline":[{"date":"string","text":"string","party":"client|fpd|both","type":"blue|amber|red|green|gray"}],
+"factorsForFee":["string"],"factorsAgainstFee":["string"],
+"scenarios":[{"label":"string","status":"yes|dispute|no","amount":"string"}],
+"recommendations":["string"]}
+Include 4-6 items per array. If no statement provided, use empty objects for invoiceSummary/invoices. Today is ${new Date().toLocaleDateString('en-SG',{day:'2-digit',month:'long',year:'numeric'})}.`;
+
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:4000,system:sys,
+        messages:[{role:'user',content:`${buildDC(startVal)}${campaignName?'CAMPAIGN NAME: '+campaignName+'\n':''}\nSERVICE AGREEMENT:\n${saT}\n\n---\n\nCLIENT EXIT EMAIL THREAD:\n${emT}${stmtSection}`}]})
+    });
+    if(!resp.ok){const e=await resp.json();throw new Error(e.error?.message||'API error '+resp.status);}
+    const d=await resp.json();
+    const raw=d.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+    const clean=raw.replace(/^```json\s*/,'').replace(/\s*```$/,'').trim();
+    let result;
+    try{result=JSON.parse(clean);}catch{const m=clean.match(/\{[\s\S]*\}/);if(m)result=JSON.parse(m[0]);else throw new Error('Could not parse response. Try again.');}
+    setStep(4);
+    saveToHistory(result);
+    renderDash(result);
+    showScreen('results');
+    toast('Analysis saved','ok');
+  }catch(err){
+    console.error(err);document.getElementById('err-msg').textContent=err.message||'Unexpected error.';showScreen('error');
+  }
+}
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// ── SCREENS & NAV ──
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('screen-'+id).classList.add('active');}
+function showNew(){
+  F={saFile:null,emailFile:null,stmtFile:null};
+  ['sa','email','stmt'].forEach(t=>{
+    document.getElementById('zone-'+t).classList.remove('done');
+    const inp=document.getElementById('inp-'+t);if(inp)inp.value='';
+    const ic=document.getElementById('icon-'+t);ic.className='uz-icon def';
+    const icons={sa:'<svg viewBox="0 0 24 24" fill="none" stroke="#9A9790" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>',email:'<svg viewBox="0 0 24 24" fill="none" stroke="#9A9790" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',stmt:'<svg viewBox="0 0 24 24" fill="none" stroke="#9A9790" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>'};
+    ic.innerHTML=icons[t];
+    const ne=document.getElementById('name-'+t);if(ne)ne.style.display='none';
+  });
+  document.getElementById('inp-name').value='';
+  document.getElementById('inp-date').value='';
+  onDate('');
+  document.getElementById('btn-analyse').disabled=true;
+  showScreen('upload');
+}
+function setActive(id){
+  document.querySelectorAll('.hi-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('demo-btn').classList.remove('active');
+  if(id==='demo'){document.getElementById('demo-btn').classList.add('active');return;}
+  if(id){const b=document.querySelector(`.hi-btn[data-id="${id}"]`);if(b)b.classList.add('active');}
+}
+
+// ── RENDER ──
+function renderDash(d){
+  document.getElementById('r-title').textContent='Termination Fee Analysis'+(d.clientName?' — '+d.clientName:'');
+  document.getElementById('r-sub').textContent=[d.agencyName,d.campaignName||'',d.docRef?'Ref: '+d.docRef:'',d.analysisDate].filter(Boolean).join(' · ');
+  const vb=document.getElementById('r-verdict');const vl=d.verdict?.level||'warn';vb.className='vb '+vl;
+  document.getElementById('r-vt').textContent=d.verdict?.summary||'';
+  document.getElementById('r-vd').textContent=d.verdict?.detail||'';
+  const cs=d.contractSnapshot||{};
+  document.getElementById('r-ret').textContent=cs.total||'—';
+  document.getElementById('r-ret-s').textContent=[cs.monthlyRetainer,cs.gst?cs.gst+' GST':''].filter(Boolean).join(' + ');
+  document.getElementById('r-dis').textContent=cs.disputedAmount||'—';
+  document.getElementById('r-dis-s').textContent=cs.disputedPeriod||'';
+  document.getElementById('r-camp').textContent=cs.campaignMonth||'—';
+  document.getElementById('r-camp-s').textContent=cs.campaignMonthEnds?'Ends '+cs.campaignMonthEnds:'';
+  const inv=d.invoiceSummary,rows=d.invoices||[];
+  const invSec=document.getElementById('r-inv-sec');
+  if(inv&&(inv.totalInvoiced||rows.length)){
+    invSec.style.display='';
+    document.getElementById('r-inv-cam').textContent=d.campaignName||'';
+    const late=inv.lateCount>0?`<span style="font-size:10px;color:var(--amber)">⚠ ${inv.lateCount} late</span>`:'';
+    const exp=calcExp(inv,cs);
+    document.getElementById('r-inv-sum').innerHTML=`
+      <div class="imc"><div class="imc-l">Total invoiced</div><div class="imc-v">${esc(inv.totalInvoiced||'—')}</div><div class="imc-s">${rows.length} invoices</div></div>
+      <div class="imc"><div class="imc-l">Total paid</div><div class="imc-v green">${esc(inv.totalPaid||'—')}</div><div class="imc-s">${late}</div></div>
+      <div class="imc"><div class="imc-l">Outstanding</div><div class="imc-v red">${esc(inv.outstanding||'—')}</div><div class="imc-s">${esc(inv.outstandingRef||'')} · due ${esc(inv.outstandingDue||'')}</div></div>
+      <div class="imc"><div class="imc-l">Total exposure</div><div class="imc-v amber">${exp}</div><div class="imc-s">if fee enforced</div></div>`;
+    const tb=document.getElementById('r-inv-rows');tb.innerHTML='';
+    rows.forEach(r=>{
+      const sc=r.status==='paid'?'is-paid':r.status==='late'?'is-late':'is-out';
+      const sl=r.status==='paid'?'Paid':r.status==='late'?`Late (${r.daysLate}d)`:'Outstanding';
+      const pd=r.paidDate?`<span style="font-size:11px">${esc(r.paidDate)}</span>`:`<span style="color:var(--red);font-size:11px">Unpaid</span>`;
+      tb.innerHTML+=`<tr><td style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--blue)">${esc(r.ref)}</td><td>${esc(r.date)}</td><td>${esc(r.desc)}</td><td>${esc(r.due)}</td><td style="text-align:right;font-weight:500">${esc(r.amount)}</td><td>${pd}</td><td><span class="is ${sc}">${sl}</span></td></tr>`;
+    });
+    const ne=document.getElementById('r-inv-note');if(inv.note){ne.textContent=inv.note;ne.style.display='';}else ne.style.display='none';
+  }else invSec.style.display='none';
+  const cl=document.getElementById('r-clauses');cl.innerHTML='';
+  (d.saClausesInPlay||[]).forEach(c=>{cl.innerHTML+=`<div class="cl-item"><strong>${esc(c.title)}:</strong> ${esc(c.text)}</div>`;});
+  const dt=document.getElementById('r-dates');dt.innerHTML='';
+  (d.keyDates||[]).forEach(k=>{const cls=k.highlight==='blue'?'blue':k.highlight==='red'?'red':k.highlight==='green'?'green':'';dt.innerHTML+=`<div class="dr"><span class="dr-l">${esc(k.label)}</span><span class="dr-v ${cls}">${esc(k.date)}</span></div>`;});
+  const tl=document.getElementById('r-tl');tl.innerHTML='';
+  (d.timeline||[]).forEach(t=>{const tag=t.party==='fpd'?'<span class="tl-tag tag-fpd">FPD</span>':t.party==='client'?'<span class="tl-tag tag-client">Client</span>':'';tl.innerHTML+=`<div class="tl-item"><div class="tl-dot ${t.type||'gray'}"></div><div class="tl-date">${esc(t.date)}</div><div class="tl-text">${esc(t.text)}${tag}</div></div>`;});
+  const ff=document.getElementById('r-ff');ff.innerHTML='';
+  (d.factorsForFee||[]).forEach(f=>{ff.innerHTML+=`<div class="fitem"><span class="fbadge bf">SA</span><div class="ft">${esc(f)}</div></div>`;});
+  const fa=document.getElementById('r-fa');fa.innerHTML='';
+  (d.factorsAgainstFee||[]).forEach(f=>{fa.innerHTML+=`<div class="fitem"><span class="fbadge ba">Client</span><div class="ft">${esc(f)}</div></div>`;});
+  const sc=document.getElementById('r-sc');sc.innerHTML='';
+  (d.scenarios||[]).forEach(s=>{const pc=s.status==='yes'?'p-yes':s.status==='no'?'p-no':'p-dis';const pl=s.status==='yes'?'Fee applies':s.status==='no'?'Waived':'Disputed';sc.innerHTML+=`<tr><td>${esc(s.label)}</td><td><span class="pill ${pc}">${pl}</span></td><td style="font-weight:500">${esc(s.amount||'—')}</td></tr>`;});
+  const rc=document.getElementById('r-rec');rc.innerHTML='';
+  (d.recommendations||[]).forEach(r=>{rc.innerHTML+=`<li>${esc(r)}</li>`;});
+  document.getElementById('r-fn').textContent=`${d.agencyName||''} × ${d.clientName||''} · ${d.campaignName||''} · Ref: ${d.docRef||''} · ${d.analysisDate||''}`;
+}
+
+// ── PDF EXPORT ──
+async function exportPDF(){
+  const btn=document.getElementById('btn-pdf');
+  const el=document.getElementById('pdf-content');
+  btn.disabled=true;btn.innerHTML='<span class="mini-spinner"></span> Generating…';
+  const title=document.getElementById('r-title').textContent||'Analysis';
+  const filename=title.replace(/[^a-z0-9]/gi,'_').replace(/_+/g,'_')+'.pdf';
+  const s=document.createElement('style');
+  s.textContent='*{font-family:sans-serif;box-sizing:border-box;} .rh-r{display:none!important;} .vb{border-radius:10px;padding:.85rem 1.05rem;margin-bottom:1rem;display:flex;gap:11px;align-items:flex-start;border:1.5px solid;} .vb.warn{background:#FFFBEB;border-color:#FDE68A;} .vb.yes{background:#FEF2F2;border-color:#FECACA;} .vb.no{background:#ECFDF5;border-color:#A7F3D0;} .vb h3{font-size:13px;font-weight:600;margin-bottom:3px;} .vb.warn h3,.vb.warn p{color:#92400E;} .vb.yes h3,.vb.yes p{color:#B91C1C;} .vb.no h3,.vb.no p{color:#065F46;} .vb p{font-size:12px;line-height:1.55;} .vi{width:25px;height:25px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:1px;} .vb.warn .vi{background:#B45309;} .vb.yes .vi{background:#B91C1C;} .vb.no .vi{background:#065F46;} .vi svg{width:12px;height:12px;fill:white;} .mg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:.9rem;} .mc,.imc{background:#fff;border:.5px solid #ddd;border-radius:10px;padding:.85rem 1rem;} .mc-l,.imc-l{font-size:10px;font-weight:600;text-transform:uppercase;color:#6B6860;margin-bottom:5px;} .mc-v{font-size:19px;font-weight:300;color:#1C1C1A;line-height:1;} .mc-v.warn{color:#B45309;} .mc-s,.imc-s{font-size:11px;color:#6B6860;margin-top:3px;} .inv-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:.75rem;} .imc-v{font-size:17px;font-weight:300;color:#1C1C1A;line-height:1;} .imc-v.red{color:#B91C1C;} .imc-v.amber{color:#B45309;} .imc-v.green{color:#065F46;} .inv-tbl{width:100%;border-collapse:collapse;font-size:11px;} .inv-tbl th{font-size:10px;font-weight:700;text-transform:uppercase;color:#6B6860;padding:6px 9px;border-bottom:1px solid #ccc;text-align:left;} .inv-tbl td{padding:6px 9px;border-bottom:.5px solid #eee;} .is{display:inline-block;font-size:10px;font-weight:600;padding:1px 8px;border-radius:20px;} .is-paid{background:#ECFDF5;color:#065F46;} .is-late{background:#FFFBEB;color:#B45309;} .is-out{background:#FEF2F2;color:#B91C1C;} .inv-note{font-size:11px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:7px 10px;margin-top:8px;} .two-col{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:.9rem;} .card{background:#fff;border:.5px solid #ddd;border-radius:10px;padding:.9rem 1rem;} .ct{font-size:10px;font-weight:700;text-transform:uppercase;color:#6B6860;margin-bottom:10px;} .cl-item{background:#F0EDE7;border-left:3px solid #93C5FD;border-radius:0 4px 4px 0;padding:6px 9px;font-size:11px;color:#6B6860;line-height:1.5;margin-bottom:5px;} .cl-item strong{color:#1C1C1A;font-weight:600;} .dr{display:flex;justify-content:space-between;padding:5px 0;border-bottom:.5px solid #eee;font-size:12px;} .dr-l{color:#6B6860;} .dr-v{font-weight:600;color:#1C1C1A;} .dr-v.blue{color:#1D4ED8;} .dr-v.red{color:#B91C1C;} .dr-v.green{color:#065F46;} .sg{margin-bottom:.9rem;} .tl{position:relative;padding-left:20px;} .tl::before{content:"";position:absolute;left:6px;top:10px;bottom:10px;width:1px;background:#ccc;} .tl-item{position:relative;margin-bottom:10px;} .tl-dot{position:absolute;left:-16px;top:4px;width:9px;height:9px;border-radius:50%;border:1.5px solid;} .tl-dot.blue{border-color:#1D4ED8;background:#EFF6FF;} .tl-dot.amber{border-color:#B45309;background:#FFFBEB;} .tl-dot.red{border-color:#B91C1C;background:#FEF2F2;} .tl-dot.green{border-color:#065F46;background:#ECFDF5;} .tl-dot.gray{border-color:#9A9790;background:#F0EDE7;} .tl-date{font-size:10px;color:#9A9790;font-weight:600;margin-bottom:1px;} .tl-text{font-size:11px;color:#1C1C1A;line-height:1.45;} .tl-tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:20px;margin-left:4px;} .tag-fpd{background:#EFF6FF;color:#1D4ED8;} .tag-client{background:#ECFDF5;color:#065F46;} .fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:.9rem;} .fitem{display:flex;gap:7px;margin-bottom:6px;} .fbadge{flex-shrink:0;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;margin-top:1px;} .bf{background:#FEF2F2;color:#B91C1C;} .ba{background:#ECFDF5;color:#065F46;} .ft{font-size:11px;color:#1C1C1A;line-height:1.4;} .st{width:100%;border-collapse:collapse;font-size:11px;} .st th{font-size:10px;font-weight:700;text-transform:uppercase;color:#6B6860;padding:7px 9px;border-bottom:1px solid #ccc;text-align:left;} .st td{padding:7px 9px;border-bottom:.5px solid #eee;} .pill{display:inline-block;font-size:10px;font-weight:600;padding:1px 9px;border-radius:20px;} .p-yes{background:#FEF2F2;color:#B91C1C;} .p-dis{background:#FFFBEB;color:#B45309;} .p-no{background:#ECFDF5;color:#065F46;} .rb{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:.85rem 1.05rem;margin-bottom:1rem;} .rb h3{font-size:10px;font-weight:700;color:#1D4ED8;margin-bottom:8px;text-transform:uppercase;} .rl{list-style:none;} .rl li{font-size:11px;color:#1E40AF;line-height:1.55;padding:3px 0 3px 16px;position:relative;border-bottom:.5px solid rgba(59,130,246,.15);} .rl li::before{content:"→";position:absolute;left:0;color:#3B82F6;font-weight:700;} .fn{font-size:10px;color:#9A9790;text-align:right;margin-top:.9rem;} .rh{display:flex;margin-bottom:1.1rem;} .rh-l h2{font-size:19px;letter-spacing:-0.02em;} .rh-l p{font-size:12px;color:#6B6860;margin-top:4px;}';
+  el.appendChild(s);
+  try{
+    await html2pdf().set({margin:[10,10,10,10],filename,image:{type:'jpeg',quality:0.97},html2canvas:{scale:2,useCORS:true,letterRendering:true,logging:false},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all','css','legacy']}}).from(el).save();
+    toast('PDF saved to downloads','ok');
+  }catch(e){toast('PDF export failed','err');}
+  finally{
+    el.removeChild(s);btn.disabled=false;
+    btn.innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Save as PDF';
+  }
+}
+
+// ── UTILS ──
+function calcExp(inv,cs){try{const o=parseFloat((inv.outstanding||'0').replace(/[^0-9.]/g,''))||0;const f=parseFloat((cs.total||'0').replace(/[^0-9.]/g,''))||0;const t=o+f;return t?'$'+t.toLocaleString('en-SG',{minimumFractionDigits:2}):'—';}catch{return'—';}}
+function lvlLabel(l){return l==='yes'?'Fee applies':l==='no'?'Waived':'Disputed';}
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function toast(msg,type){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show'+(type==='ok'?' ok':type==='err'?' err':'');setTimeout(()=>t.className='toast',2800);}
+</script>
+</body>
+</html>
